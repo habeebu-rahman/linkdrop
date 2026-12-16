@@ -1,0 +1,49 @@
+
+/* Linkdrop live-sync status and manual refresh */
+.sync-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -8px 0 18px;
+  min-height: 28px;
+}
+.sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #8490a7;
+  font-size: 11px;
+  min-width: 0;
+}
+.sync-status svg { flex: 0 0 auto; }
+.refresh-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #e3e9f5;
+  background: #ffffffc9;
+  color: #617bbd;
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.refresh-button:disabled { opacity: .55; cursor: wait; }
+.refresh-spinning { animation: spin .8s linear infinite; }
+@media (prefers-color-scheme: dark) {
+  .sync-status { color: #a7b2ca; }
+  .refresh-button {
+    border-color: #ffffff1c;
+    background: #ffffff09;
+    color: #c0d0ff;
+  }
+}
+@media (max-width: 440px) {
+  .sync-row { align-items: flex-start; }
+  .sync-status { font-size: 10px; }
+  .refresh-button { padding: 7px 9px; font-size: 10px; }
+}

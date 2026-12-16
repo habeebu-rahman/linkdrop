@@ -15,11 +15,14 @@ function parseCsv(text: string): string[][] {
 
   for (let i = 0; i < text.length; i++) {
     const char = text[i];
+
     if (char === '"') {
       if (quoted && text[i + 1] === '"') {
         cell += '"';
         i++;
-      } else quoted = !quoted;
+      } else {
+        quoted = !quoted;
+      }
     } else if (char === "," && !quoted) {
       row.push(cell.trim());
       cell = "";
@@ -29,11 +32,22 @@ function parseCsv(text: string): string[][] {
       if (row.some(Boolean)) rows.push(row);
       row = [];
       cell = "";
-    } else cell += char;
+    } else {
+      cell += char;
+    }
   }
+
   row.push(cell.trim());
   if (row.some(Boolean)) rows.push(row);
   return rows;
+}
+
+function normalizeHeader(value: string) {
+  return value
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "_");
 }
 
 function parseBoolean(value: string) {
@@ -41,22 +55,26 @@ function parseBoolean(value: string) {
 }
 
 export function parseSheetCsv(csv: string): LinkItem[] {
-  const rows = parseCsv(csv);
+  const rows = parseCsv(csv.replace(/^\uFEFF/, ""));
   if (rows.length < 2) return [];
-  const headers = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
+
+  const headers = rows[0].map(normalizeHeader);
   const get = (row: string[], key: string) => {
     const index = headers.indexOf(key);
     return index >= 0 ? (row[index] || "").trim() : "";
   };
 
-  return rows.slice(1).map((row) => ({
-    title: get(row, "title"),
-    url: get(row, "url"),
-    description: get(row, "description"),
-    category: get(row, "category") || "General",
-    isVisible: parseBoolean(get(row, "isvisible")),
-    badge: get(row, "badge")
-  })).filter((item) => item.title && isSafeUrl(item.url));
+  return rows
+    .slice(1)
+    .map((row) => ({
+      title: get(row, "title"),
+      url: get(row, "url"),
+      description: get(row, "description"),
+      category: get(row, "category") || "General",
+      isVisible: parseBoolean(get(row, "isvisible")),
+      badge: get(row, "badge"),
+    }))
+    .filter((item) => item.title && isSafeUrl(item.url));
 }
 
 export function isSafeUrl(value: string) {
@@ -75,7 +93,7 @@ export const demoLinks: LinkItem[] = [
     description: "Watch the latest breakdown and see what is happening behind the scenes.",
     category: "Latest",
     isVisible: true,
-    badge: "NEW"
+    badge: "NEW",
   },
   {
     title: "Get the project resources",
@@ -83,7 +101,7 @@ export const demoLinks: LinkItem[] = [
     description: "Source code, references and useful resources from the latest post.",
     category: "Resources",
     isVisible: true,
-    badge: "FREE"
+    badge: "FREE",
   },
   {
     title: "Community updates",
@@ -91,6 +109,6 @@ export const demoLinks: LinkItem[] = [
     description: "Follow along for updates, quick tips and new releases.",
     category: "Community",
     isVisible: true,
-    badge: ""
-  }
+    badge: "",
+  },
 ];
