@@ -219,7 +219,7 @@ export default function Home() {
             <div className="empty-state">
               <div className="empty-icon"><Search size={21} /></div>
               <h3>No links found</h3>
-              <p>Try another search or switch to a different category.</p>
+              <p>Click refresh links multiple time or try another search or switch to a different category.</p>
               <button onClick={() => { setQuery(""); setActiveCategory("All"); }}>Clear filters</button>
             </div>
           )}
