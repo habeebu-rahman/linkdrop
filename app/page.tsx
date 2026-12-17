@@ -1,24 +1,117 @@
- "use client";
+"use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import {
+  AlertCircle,
   ArrowUpRight,
-  ExternalLink,
+  Briefcase,
+  CheckCircle2,
+  Code2,
   Link2,
+  Play,
+  RefreshCw,
   Search,
   Sparkles,
-  Zap,
-  RefreshCw,
-  CheckCircle2,
-  AlertCircle,
+  Users,
+  X,
 } from "lucide-react";
+import { Bricolage_Grotesque } from "next/font/google";
+import "./linkdrop.css";
 import { demoLinks, parseSheetCsv, type LinkItem } from "@/lib/sheets";
+
+/* ─────────────────────────────────────────────
+   ✏️  EDIT THIS SECTION — your links & profile
+   ───────────────────────────────────────────── */
+const SOCIAL_LINKS = {
+  instagram: "https://www.instagram.com/its_habeeb_hehhee/",
+  whatsapp: "https://wa.me/918606166091", // country code + number, no "+" or spaces
+  github: "https://github.com/habeebu-rahman",
+  portfolio: "https://habeeburahman.com",
+};
+
+const PROFILE = {
+  name: "Habeebu Rahman",
+  handle: "@its_habeeb_hehhee",
+  tagline: "Developer & AI content creator. Everything I share, all in one place.",
+  initials: "HR",
+};
+/* ───────────────────────────────────────────── */
+
+const font = Bricolage_Grotesque({ subsets: ["latin"] });
 
 const SHEET_URL = process.env.NEXT_PUBLIC_GOOGLE_SHEET_CSV_URL || "";
 const REFRESH_INTERVAL = 30_000;
 
-function BrandMark() {
-  return <div className="brand-mark"><Link2 size={20} strokeWidth={2.5} /></div>;
+const svg = {
+  viewBox: "0 0 24 24",
+  width: 24,
+  height: 24,
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
+
+const InstagramIcon = () => (
+  <svg {...svg}>
+    <rect x="3" y="3" width="18" height="18" rx="5" />
+    <circle cx="12" cy="12" r="4" />
+    <path d="M17.5 6.5h.01" />
+  </svg>
+);
+
+const WhatsAppIcon = () => (
+  <svg {...svg}>
+    <path d="M3 21l1.65-4.95A9 9 0 1 1 8 19.35L3 21z" />
+    <path d="M9 8.5c0 4 2.5 6.5 6.5 6.5l1-1.5-2.5-1-1 1c-1.2-.5-2-1.3-2.5-2.5l1-1-1-2.5L9 8.5z" />
+  </svg>
+);
+
+const GitHubIcon = () => (
+  <svg {...svg}>
+    <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+    <path d="M9 18c-4.51 2-5-2-7-2" />
+  </svg>
+);
+
+
+const socials = [
+  { id: "instagram", label: "Instagram", hint: "Follow me", href: SOCIAL_LINKS.instagram, icon: <InstagramIcon /> },
+  { id: "portfolio", label: "Portfolio", hint: "See my work", href: SOCIAL_LINKS.portfolio, icon: <Briefcase size={24} strokeWidth={1.8} aria-hidden /> },
+  { id: "github", label: "GitHub", hint: "Check Repo", href: SOCIAL_LINKS.github, icon: <GitHubIcon />},
+];
+
+/* ── helpers ── */
+function hueOf(text: string) {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) % 360;
+  return h;
+}
+
+function hostOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+function iconFor(category: string): ReactNode {
+  const c = category.toLowerCase();
+  if (/(video|youtube|watch|reel|latest|new)/.test(c)) return <Play size={22} />;
+  if (/(resource|code|github|dev|project|tool)/.test(c)) return <Code2 size={22} />;
+  if (/(community|social|follow|join|group)/.test(c)) return <Users size={22} />;
+  return <Sparkles size={22} />;
 }
 
 export default function Home() {
@@ -30,8 +123,10 @@ export default function Home() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [sheetError, setSheetError] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [showDock, setShowDock] = useState(false);
   const requestInFlight = useRef(false);
   const hasLoadedSuccessfully = useRef(false);
+  const socialsRef = useRef<HTMLElement>(null);
 
   const refreshLinks = useCallback(async (manual = false) => {
     if (!SHEET_URL || requestInFlight.current) return;
@@ -53,7 +148,7 @@ export default function Home() {
           cache: "no-store",
           headers: {
             "Cache-Control": "no-cache, no-store, max-age=0",
-            "Pragma": "no-cache",
+            Pragma: "no-cache",
           },
         });
 
@@ -114,15 +209,25 @@ export default function Home() {
     };
   }, [refreshLinks]);
 
+  // Show the floating social dock (mobile) once the hero socials scroll out of view.
+  useEffect(() => {
+    const el = socialsRef.current;
+    if (!el || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([entry]) => setShowDock(!entry.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   const visibleLinks = useMemo(
     () => links.filter((item) => item.isVisible).reverse(),
     [links]
   );
 
-  const categories = useMemo(
-    () => ["All", ...Array.from(new Set(visibleLinks.map((item) => item.category)))],
-    [visibleLinks]
-  );
+  const categories = useMemo(() => {
+    const counts = new Map<string, number>();
+    visibleLinks.forEach((item) => counts.set(item.category, (counts.get(item.category) || 0) + 1));
+    return [["All", visibleLinks.length] as const, ...Array.from(counts.entries())];
+  }, [visibleLinks]);
 
   const filtered = visibleLinks.filter((item) => {
     const matchesCategory = activeCategory === "All" || item.category === activeCategory;
@@ -135,102 +240,133 @@ export default function Home() {
     : "Waiting for first sync";
 
   return (
-    <main className="page-shell">
-      <div className="ambient ambient-one" />
-      <div className="ambient ambient-two" />
-      <header className="topbar">
-        <a className="brand" href="#" aria-label="Linkdrop home">
-          <BrandMark />
-          <span>linkdrop<span className="brand-dot">.</span></span>
-        </a>
-        <div className="top-pill"><span className="pulse-dot" /> Curated links, live</div>
-      </header>
+    <main className={`ld ${font.className}`}>
+      <div className="ld-bg" aria-hidden />
 
-      <section className="hero">
-        <div className="eyebrow"><Sparkles size={14} /> YOUR LITTLE CORNER OF THE INTERNET</div>
-        <h1>The right links.<br /><span>Right on time.</span></h1>
-        <p className="hero-copy">Everything I’m sharing, all in one place.<br className="desktop-break" /> Find what you need and jump right in.</p>
-        <div className="hero-meta">
-          <div className="meta-avatar"><Zap size={16} fill="currentColor" /></div>
-          <span>Hand-picked and updated regularly</span>
-          <span className="meta-separator">·</span>
-          <span>{visibleLinks.length} live {visibleLinks.length === 1 ? "link" : "links"}</span>
-        </div>
-      </section>
+      <div className="ld-wrap">
+        <header className="ld-top">
+          <span className="ld-brand">
+            <span className="brand-mark"><Link2 size={18} strokeWidth={2.5} /></span>
+            linkdrop
+          </span>
+          <span className="ld-live"><i /> Live</span>
+        </header>
 
-      <section className="content-wrap">
-        <div className="section-heading">
-          <div>
-            <div className="section-kicker">THE LINK COLLECTION</div>
-            <h2>Explore what’s live <span className="heading-spark">✳</span></h2>
+        {/* ───────── Hero ───────── */}
+        <section className="ld-hero">
+          <div className="ld-avatar" aria-hidden><span>{PROFILE.initials}</span></div>
+          <h1>{PROFILE.name}</h1>
+          <span className="ld-handle">{PROFILE.handle}</span>
+          <p>{PROFILE.tagline}</p>
+
+          <nav className="ld-socials" aria-label="Find me on" ref={socialsRef}>
+            {socials.map((s) => (
+              <a key={s.id} className={`ld-social ld-${s.id}`} href={s.href} target="_blank" rel="noopener noreferrer">
+                <span className="ld-social-ico">{s.icon}</span>
+                <strong>{s.label}</strong>
+                <small>{s.hint}</small>
+              </a>
+            ))}
+          </nav>
+        </section>
+
+        {/* ───────── Search + filters ───────── */}
+        <div className="ld-toolbar">
+          <div className="ld-search">
+            <Search size={18} aria-hidden />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search links"
+              aria-label="Search links"
+              enterKeyHint="search"
+            />
+            {query && (
+              <button onClick={() => setQuery("")} aria-label="Clear search"><X size={16} /></button>
+            )}
           </div>
-          <div className="live-indicator"><span className="pulse-dot" /> LIVE NOW</div>
-        </div>
 
-        <div className="toolbar">
-          <div className="search-box">
-            <Search size={17} />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search links..." aria-label="Search links" />
-            {query && <button className="clear-search" onClick={() => setQuery("")} aria-label="Clear search">×</button>}
-          </div>
-          <div className="category-list" aria-label="Filter by category">
-            {categories.map((category) => (
-              <button key={category} onClick={() => setActiveCategory(category)} className={`category-chip ${activeCategory === category ? "selected" : ""}`}>{category}</button>
+          <div className="ld-chips" role="group" aria-label="Filter by category">
+            {categories.map(([category, count]) => (
+              <button
+                key={category}
+                onClick={() => setActiveCategory(category)}
+                aria-pressed={activeCategory === category}
+              >
+                {category}<em>{count}</em>
+              </button>
             ))}
           </div>
         </div>
 
-        <div className="sync-row" aria-live="polite">
-          <span className="sync-status">
+        <div className="ld-sync" aria-live="polite">
+          <span className={sheetError ? "is-error" : ""}>
             {sheetError ? <AlertCircle size={14} /> : <CheckCircle2 size={14} />}
-            {sheetError || updatedLabel}
+            {sheetError || (SHEET_URL ? updatedLabel : "Showing demo links")}
           </span>
           {SHEET_URL && (
-            <button
-              className="refresh-button"
-              onClick={() => void refreshLinks(true)}
-              disabled={refreshing || loading}
-              aria-label="Refresh links"
-            >
-              <RefreshCw size={14} className={refreshing ? "refresh-spinning" : ""} />
-              {refreshing ? "Refreshing…" : "Refresh links"}
+            <button onClick={() => void refreshLinks(true)} disabled={refreshing || loading}>
+              <RefreshCw size={14} className={refreshing ? "ld-spin" : ""} />
+              {refreshing ? "Refreshing…" : "Refresh"}
             </button>
           )}
         </div>
 
-        {loading && <div className="notice"><span className="loader" /> Syncing the latest links…</div>}
+        {/* ───────── Links ───────── */}
+        <div className="ld-list">
+          {loading && links.length === 0 &&
+            [0, 1, 2].map((n) => <div className="ld-skel" key={n} aria-hidden />)}
 
-        <div className="link-grid">
           {filtered.map((item, index) => (
-            <a className="link-card" href={item.url} target="_blank" rel="noopener noreferrer" key={`${item.title}-${item.url}-${index}`}>
-              <div className="card-topline">
-                <span className="category-label">{item.category}</span>
-                {item.badge && <span className="new-badge">{item.badge}</span>}
+            <a
+              className="ld-card"
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              key={`${item.title}-${item.url}-${index}`}
+              style={{ "--h": hueOf(item.category), "--i": Math.min(index, 10) } as CSSProperties}
+            >
+              <span className="ld-ico">{iconFor(item.category)}</span>
+              <div className="ld-body">
+                <div className="ld-tags">
+                  <span>{item.category}</span>
+                  {item.badge && <b>{item.badge}</b>}
+                </div>
+                <h2>{item.title}</h2>
+                <p>{item.description || "Open this link to explore more."}</p>
+                <span className="ld-host">{hostOf(item.url)}</span>
               </div>
-              <h3>{item.title}</h3>
-              <p>{item.description || "Open this link to explore more."}</p>
-              <div className="card-footer">
-                <span className="visit-label">Open link <ArrowUpRight size={15} /></span>
-                <span className="external-icon"><ExternalLink size={15} /></span>
-              </div>
+              <span className="ld-go"><ArrowUpRight size={20} /></span>
             </a>
           ))}
+
           {!loading && filtered.length === 0 && (
-            <div className="empty-state">
-              <div className="empty-icon"><Search size={21} /></div>
-              <h3>No links found</h3>
-              <p>Click refresh links multiple time or try another search or switch to a different category.</p>
+            <div className="ld-empty">
+              <p>No links found. Try another search or category.</p>
               <button onClick={() => { setQuery(""); setActiveCategory("All"); }}>Clear filters</button>
             </div>
           )}
         </div>
-      </section>
 
-      <footer className="footer">
-        <div className="footer-brand"><BrandMark /><span>linkdrop<span className="brand-dot">.</span></span></div>
-        <p>One place for everything worth opening.</p>
-        <div className="footer-bottom"><span>© {new Date().getFullYear()} · Made to make finding things easier</span><span className="footer-status"><span className="pulse-dot" /> Updated from the source</span></div>
-      </footer>
+        <footer className="ld-foot">© {new Date().getFullYear()} {PROFILE.name} · built with linkdrop</footer>
+      </div>
+
+      {/* Floating dock — mobile only, appears after scrolling past the hero */}
+      <nav className={`ld-dock ${showDock ? "is-on" : ""}`} aria-label="Quick links" aria-hidden={!showDock}>
+        {socials.map((s) => (
+          <a
+            key={s.id}
+            className={`ld-dock-btn ld-${s.id}`}
+            href={s.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={s.label}
+            tabIndex={showDock ? 0 : -1}
+          >
+            {s.icon}
+          </a>
+        ))}
+      </nav>
     </main>
   );
 }
